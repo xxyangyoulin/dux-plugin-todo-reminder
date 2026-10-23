@@ -20,6 +20,7 @@ PluginComponent {
     // --- 状态 ---
     property var todos: []
     property string currentDate: dateKey()
+    property string editingTaskId: ""
 
     // --- 工具函数 ---
     function pad2(n) {
@@ -1032,13 +1033,14 @@ PluginComponent {
                             readonly property var task: modelData
                             readonly property bool doneToday: root.isDoneToday(task)
                             readonly property bool overdue: root.isOverdue(task)
+                            z: timeEditPanel.visible ? 10 : 0
 
                             // 整行点击切换完成状态
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    timeEditPanel.visible = false
+                                    root.editingTaskId = ""
                                     root.toggleTask(taskItem.task.id)
                                 }
                             }
@@ -1130,7 +1132,7 @@ PluginComponent {
                                                     const parts = taskItem.task.time !== "" ? taskItem.task.time.split(":") : [String(new Date().getHours()), String(new Date().getMinutes())]
                                                     timeEditPanel.h = parseInt(parts[0], 10)
                                                     timeEditPanel.m = parseInt(parts[1], 10)
-                                                    timeEditPanel.visible = !timeEditPanel.visible
+                                                    root.editingTaskId = root.editingTaskId === taskItem.task.id ? "" : taskItem.task.id
                                                 }
                                             }
                                         }
@@ -1189,7 +1191,7 @@ PluginComponent {
                                 id: timeEditPanel
                                 property int h: 9
                                 property int m: 0
-                                visible: false
+                                visible: root.editingTaskId === taskItem.task.id
                                 z: 10
                                 width: 232
                                 height: editColumn.implicitHeight + Theme.spacingS * 2
@@ -1320,7 +1322,7 @@ PluginComponent {
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     root.updateTaskTime(taskItem.task.id, root.pad2(timeEditPanel.h) + ":" + root.pad2(timeEditPanel.m))
-                                                    timeEditPanel.visible = false
+                                                    root.editingTaskId = ""
                                                 }
                                             }
                                         }
@@ -1346,7 +1348,7 @@ PluginComponent {
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     root.updateTaskTime(taskItem.task.id, "")
-                                                    timeEditPanel.visible = false
+                                                    root.editingTaskId = ""
                                                 }
                                             }
                                         }
