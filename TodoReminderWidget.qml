@@ -1125,11 +1125,16 @@ PluginComponent {
                         root.editingTaskId = ""
                     }
 
+                    // 立即写回目标（添加框 / 任务），不关闭弹窗
                     function commit(value) {
                         if (targetId === "__composer__")
                             composerColumn.timeValue = value
                         else
                             root.updateTaskTime(targetId, value)
+                    }
+
+                    function commitAndClose(value) {
+                        commit(value)
                         close()
                     }
 
@@ -1143,6 +1148,12 @@ PluginComponent {
                         id: pickerCard
                         property int h: 9
                         property int m: 0
+
+                        function apply(nh, nm) {
+                            h = nh
+                            m = nm
+                            timePickerMask.commit(root.pad2(nh) + ":" + root.pad2(nm))
+                        }
                         anchors.centerIn: parent
                         width: 248
                         height: pickerColumn.implicitHeight + Theme.spacingM * 2
@@ -1174,8 +1185,8 @@ PluginComponent {
                                 DNumberStepper {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.pad2(pickerCard.h) + " 时"
-                                    onIncrement: pickerCard.h = (pickerCard.h + 1) % 24
-                                    onDecrement: pickerCard.h = (pickerCard.h + 23) % 24
+                                    onIncrement: pickerCard.apply((pickerCard.h + 1) % 24, pickerCard.m)
+                                    onDecrement: pickerCard.apply((pickerCard.h + 23) % 24, pickerCard.m)
                                 }
 
                                 StyledText {
@@ -1188,8 +1199,8 @@ PluginComponent {
                                 DNumberStepper {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.pad2(pickerCard.m) + " 分"
-                                    onIncrement: pickerCard.m = (pickerCard.m + 5) % 60
-                                    onDecrement: pickerCard.m = (pickerCard.m + 55) % 60
+                                    onIncrement: pickerCard.apply(pickerCard.h, (pickerCard.m + 5) % 60)
+                                    onDecrement: pickerCard.apply(pickerCard.h, (pickerCard.m + 55) % 60)
                                 }
                             }
 
@@ -1241,10 +1252,7 @@ PluginComponent {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                pickerCard.h = modelData.h
-                                                pickerCard.m = modelData.m
-                                            }
+                                            onClicked: pickerCard.apply(modelData.h, modelData.m)
                                         }
                                     }
                                 }
@@ -1264,7 +1272,7 @@ PluginComponent {
 
                                     StyledText {
                                         anchors.centerIn: parent
-                                        text: "确定"
+                                        text: "完成"
                                         font.pixelSize: Theme.fontSizeSmall
                                         font.weight: Font.Medium
                                         color: pickerOkArea.containsMouse ? Theme.onPrimary : Theme.primary
@@ -1275,7 +1283,7 @@ PluginComponent {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: timePickerMask.commit(root.pad2(pickerCard.h) + ":" + root.pad2(pickerCard.m))
+                                        onClicked: timePickerMask.close()
                                     }
                                 }
 
@@ -1298,7 +1306,7 @@ PluginComponent {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: timePickerMask.commit("")
+                                        onClicked: timePickerMask.commitAndClose("")
                                     }
                                 }
                             }
