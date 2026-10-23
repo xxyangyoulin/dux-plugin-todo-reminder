@@ -1185,8 +1185,8 @@ PluginComponent {
                                 DNumberStepper {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.pad2(pickerCard.h) + " 时"
-                                    onIncrement: pickerCard.apply((pickerCard.h + 1) % 24, pickerCard.m)
-                                    onDecrement: pickerCard.apply((pickerCard.h + 23) % 24, pickerCard.m)
+                                    onIncrement: () => pickerCard.apply((pickerCard.h + 1) % 24, pickerCard.m)
+                                    onDecrement: () => pickerCard.apply((pickerCard.h + 23) % 24, pickerCard.m)
                                 }
 
                                 StyledText {
@@ -1199,8 +1199,8 @@ PluginComponent {
                                 DNumberStepper {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.pad2(pickerCard.m) + " 分"
-                                    onIncrement: pickerCard.apply(pickerCard.h, (pickerCard.m + 5) % 60)
-                                    onDecrement: pickerCard.apply(pickerCard.h, (pickerCard.m + 55) % 60)
+                                    onIncrement: () => pickerCard.apply(pickerCard.h, (pickerCard.m + 5) % 60)
+                                    onDecrement: () => pickerCard.apply(pickerCard.h, (pickerCard.m + 55) % 60)
                                 }
                             }
 
