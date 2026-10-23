@@ -145,6 +145,26 @@ PluginComponent {
         saveTodos()
     }
 
+    function updateTaskTime(id, time) {
+        if (time !== "" && !validTime(time))
+            return false
+        const list = todos.slice()
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === id) {
+                const t = Object.assign({}, list[i])
+                t.time = time
+                t.notifiedKey = ""
+                if (!t.repeat && time !== "" && t.date === "")
+                    t.date = currentDate
+                list[i] = t
+                break
+            }
+        }
+        todos = list
+        saveTodos()
+        return true
+    }
+
     function removeTask(id) {
         todos = todos.filter(function(t) {
             return t.id !== id
@@ -1017,7 +1037,10 @@ PluginComponent {
                             MouseArea {
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.toggleTask(taskItem.task.id)
+                                onClicked: {
+                                    timeEditPanel.visible = false
+                                    root.toggleTask(taskItem.task.id)
+                                }
                             }
 
                             Row {
@@ -1080,13 +1103,36 @@ PluginComponent {
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
 
-                                        StyledText {
-                                            text: taskItem.task.time
+                                        // 点击时间可修改
+                                        Rectangle {
                                             visible: taskItem.task.time !== ""
-                                            font.pixelSize: Theme.fontSizeSmall
-                                            font.weight: Font.Medium
-                                            color: taskItem.overdue ? Theme.error : (taskItem.doneToday ? Theme.surfaceVariantText : Theme.primary)
+                                            width: timeText.implicitWidth + 10
+                                            height: 22
+                                            radius: 6
                                             anchors.verticalCenter: parent.verticalCenter
+                                            color: timeLabelArea.containsMouse ? Theme.surfaceContainerHighest : "transparent"
+
+                                            StyledText {
+                                                id: timeText
+                                                anchors.centerIn: parent
+                                                text: taskItem.task.time
+                                                font.pixelSize: Theme.fontSizeSmall
+                                                font.weight: Font.Medium
+                                                color: taskItem.overdue ? Theme.error : (taskItem.doneToday ? Theme.surfaceVariantText : Theme.primary)
+                                            }
+
+                                            MouseArea {
+                                                id: timeLabelArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    const parts = taskItem.task.time !== "" ? taskItem.task.time.split(":") : [String(new Date().getHours()), String(new Date().getMinutes())]
+                                                    timeEditPanel.h = parseInt(parts[0], 10)
+                                                    timeEditPanel.m = parseInt(parts[1], 10)
+                                                    timeEditPanel.visible = !timeEditPanel.visible
+                                                }
+                                            }
                                         }
 
                                         StyledText {
@@ -1134,6 +1180,176 @@ PluginComponent {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: root.removeTask(taskItem.task.id)
+                                    }
+                                }
+                            }
+
+                            // 时间编辑面板（点击时间弹出）
+                            Rectangle {
+                                id: timeEditPanel
+                                property int h: 9
+                                property int m: 0
+                                visible: false
+                                z: 10
+                                width: 232
+                                height: editColumn.implicitHeight + Theme.spacingS * 2
+                                anchors.right: parent.right
+                                y: (taskItem.y + taskItem.height + height + Theme.spacingXS <= todoList.height) ? (parent.height + Theme.spacingXS) : (-height - Theme.spacingXS)
+                                radius: Theme.cornerRadius
+                                color: Theme.surfaceContainer
+                                border.width: 1
+                                border.color: Theme.outlineVariant
+
+                                function set(nh, nm) {
+                                    h = nh
+                                    m = nm
+                                }
+
+                                Column {
+                                    id: editColumn
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.margins: Theme.spacingS
+                                    spacing: Theme.spacingS
+
+                                    Row {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        spacing: Theme.spacingS
+
+                                        DNumberStepper {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.pad2(timeEditPanel.h) + " 时"
+                                            onIncrement: timeEditPanel.set((timeEditPanel.h + 1) % 24, timeEditPanel.m)
+                                            onDecrement: timeEditPanel.set((timeEditPanel.h + 23) % 24, timeEditPanel.m)
+                                        }
+
+                                        StyledText {
+                                            text: ":"
+                                            font.pixelSize: Theme.fontSizeLarge
+                                            color: Theme.surfaceText
+                                            anchors.verticalCenter: parent.verticalCenter
+                                        }
+
+                                        DNumberStepper {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.pad2(timeEditPanel.m) + " 分"
+                                            onIncrement: timeEditPanel.set(timeEditPanel.h, (timeEditPanel.m + 5) % 60)
+                                            onDecrement: timeEditPanel.set(timeEditPanel.h, (timeEditPanel.m + 55) % 60)
+                                        }
+                                    }
+
+                                    // 常用时间快捷键
+                                    Row {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        spacing: Theme.spacingXS
+
+                                        Repeater {
+                                            model: [
+                                                {
+                                                    label: "09:00",
+                                                    h: 9,
+                                                    m: 0
+                                                },
+                                                {
+                                                    label: "12:00",
+                                                    h: 12,
+                                                    m: 0
+                                                },
+                                                {
+                                                    label: "18:00",
+                                                    h: 18,
+                                                    m: 0
+                                                },
+                                                {
+                                                    label: "22:00",
+                                                    h: 22,
+                                                    m: 0
+                                                }
+                                            ]
+
+                                            Rectangle {
+                                                width: 52
+                                                height: 28
+                                                radius: Theme.cornerRadius
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: editPresetArea.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+
+                                                StyledText {
+                                                    anchors.centerIn: parent
+                                                    text: modelData.label
+                                                    font.pixelSize: Theme.fontSizeSmall
+                                                    color: Theme.surfaceText
+                                                }
+
+                                                MouseArea {
+                                                    id: editPresetArea
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: timeEditPanel.set(modelData.h, modelData.m)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // 确定 / 清除
+                                    Row {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        spacing: Theme.spacingS
+
+                                        Rectangle {
+                                            width: 72
+                                            height: 30
+                                            radius: Theme.cornerRadius
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            color: editOkArea.containsMouse ? Theme.primary : Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.2)
+
+                                            StyledText {
+                                                anchors.centerIn: parent
+                                                text: "确定"
+                                                font.pixelSize: Theme.fontSizeSmall
+                                                font.weight: Font.Medium
+                                                color: editOkArea.containsMouse ? Theme.onPrimary : Theme.primary
+                                            }
+
+                                            MouseArea {
+                                                id: editOkArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    root.updateTaskTime(taskItem.task.id, root.pad2(timeEditPanel.h) + ":" + root.pad2(timeEditPanel.m))
+                                                    timeEditPanel.visible = false
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: 72
+                                            height: 30
+                                            radius: Theme.cornerRadius
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            color: editClearArea.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+
+                                            StyledText {
+                                                anchors.centerIn: parent
+                                                text: "清除"
+                                                font.pixelSize: Theme.fontSizeSmall
+                                                color: Theme.surfaceVariantText
+                                            }
+
+                                            MouseArea {
+                                                id: editClearArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    root.updateTaskTime(taskItem.task.id, "")
+                                                    timeEditPanel.visible = false
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
