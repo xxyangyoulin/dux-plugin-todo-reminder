@@ -124,6 +124,7 @@ PluginComponent {
             done: false,
             lastDoneDate: "",
             notifiedKey: "",
+            snoozedUntil: 0,
             createdAt: new Date().toISOString()
         })
         todos = list
@@ -138,6 +139,7 @@ PluginComponent {
                 const t = Object.assign({}, list[i])
                 t.done = !t.done
                 t.lastDoneDate = t.done ? currentDate : ""
+                t.snoozedUntil = 0
                 list[i] = t
                 break
             }
@@ -155,6 +157,7 @@ PluginComponent {
                 const t = Object.assign({}, list[i])
                 t.time = time
                 t.notifiedKey = ""
+                t.snoozedUntil = 0
                 if (!t.repeat && time !== "" && t.date === "")
                     t.date = currentDate
                 list[i] = t
@@ -206,12 +209,31 @@ PluginComponent {
     }
 
     // --- 到点提醒 ---
-    function notify(title, body) {
-        const safe = function(s) {
-            return String(s).replace(/'/g, "'\\''").substring(0, 400)
+    function notify(task) {
+        const process = notifyProcessComponent.createObject(root, {
+            taskId: task.id,
+            reminderKey: task.notifiedKey,
+            command: ["sh", "-c", 'if command -v dms >/dev/null 2>&1; then exec dms notify "$@"; elif command -v notify-send >/dev/null 2>&1; then exec notify-send "$@"; fi',
+                "todo-reminder", "-u", "critical", "-t", "0", "-a", "Todo Reminder", "-i", "event_available",
+                "-A", "10=延迟10分钟", "-A", "30=延迟30分钟", "-A", "60=延迟1小时",
+                "--", "待办提醒", task.text + "（" + task.time + "）"]
+        })
+        process.running = true
+    }
+
+    function snoozeTask(id, reminderKey, minutes) {
+        if (minutes !== 10 && minutes !== 30 && minutes !== 60)
+            return
+        const list = todos.slice()
+        for (let i = 0; i < list.length; i++) {
+            const t = list[i]
+            if (t.id !== id || t.done || !t.time || t.notifiedKey !== reminderKey)
+                continue
+            list[i] = Object.assign({}, t, { snoozedUntil: Date.now() + minutes * 60 * 1000 })
+            todos = list
+            saveTodos()
+            return
         }
-        notifyProcess.command = ["sh", "-c", 'if command -v dms >/dev/null 2>&1; then dms notify -u critical -t 0 \'' + safe(title) + '\' \'' + safe(body) + '\' --app "Todo Reminder" --icon "event_available"; elif command -v notify-send >/dev/null 2>&1; then notify-send -u critical -t 0 -a "Todo Reminder" -i event_available \'' + safe(title) + '\' \'' + safe(body) + '\'; fi']
-        notifyProcess.running = true
     }
 
     function checkNotifications() {
@@ -225,6 +247,14 @@ PluginComponent {
             const t = list[i]
             if (!t.time || t.done)
                 continue
+            if (t.snoozedUntil > 0) {
+                if (now.getTime() < t.snoozedUntil)
+                    continue
+                t.snoozedUntil = 0
+                changed = true
+                notify(t)
+                continue
+            }
             const dueToday = t.repeat ? true : (t.date === nowKey)
             const key = (t.repeat ? nowKey : t.date) + " " + t.time
             if (!dueToday || t.notifiedKey === key)
@@ -236,7 +266,7 @@ PluginComponent {
             changed = true
             // 错过超过 30 分钟只补标记，不再打扰
             if (now.getTime() - scheduled.getTime() <= 30 * 60 * 1000)
-                notify("待办提醒", t.text + "（" + t.time + "）")
+                notify(t)
         }
         if (changed) {
             todos = list
@@ -292,6 +322,7 @@ PluginComponent {
                     done: Boolean(t.done),
                     lastDoneDate: (typeof t.lastDoneDate === "string" && root.validDate(t.lastDoneDate)) ? t.lastDoneDate : "",
                     notifiedKey: typeof t.notifiedKey === "string" ? t.notifiedKey : "",
+                    snoozedUntil: typeof t.snoozedUntil === "number" && Number.isFinite(t.snoozedUntil) && t.snoozedUntil > 0 ? t.snoozedUntil : 0,
                     createdAt: t.createdAt || new Date().toISOString()
                 })
             }
@@ -320,9 +351,19 @@ PluginComponent {
         }
     }
 
-    Process {
-        id: notifyProcess
-        running: false
+    Component {
+        id: notifyProcessComponent
+
+        Process {
+            id: notification
+            required property string taskId
+            required property string reminderKey
+
+            stdout: SplitParser {
+                onRead: data => root.snoozeTask(notification.taskId, notification.reminderKey, Number(data.trim()))
+            }
+            onExited: notification.destroy()
+        }
     }
 
     // --- 横条 Pill ---
